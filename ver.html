@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="es-AR">
+<head>
+<meta charset="utf-8">
+<title>Partida de Scrabble en vivo</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="icono-192.png">
+<meta name="theme-color" content="#7a1f2b">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#7a1f2b,#2a0d12);--ink:#fff6e6;--tile:light-dark(#f6dfb0,#d9bd85);--edge:light-dark(#c99f5a,#8f6c35);--dark:#2b1710;--deep:light-dark(#5e1520,#401720);--sky:#a9dcea}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 Rubik,system-ui,sans-serif}
+main{max-width:620px;margin:auto;padding:14px 16px 40px}
+button,input{font:inherit;color:inherit}
+button{border:0;border-radius:10px;min-height:44px;padding:0 14px;background:var(--deep);cursor:pointer;touch-action:manipulation}
+button:disabled{opacity:.45}
+:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+[hidden]{display:none!important}
+h1{font-size:22px;line-height:1.1;margin:0}h2{font-size:20px;margin:26px 0 8px}
+a{color:var(--sky);display:inline-block;padding:8px 0}
+#st{margin:4px 0 14px}
+#cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#cards div{background:var(--tile);color:var(--dark);border-radius:10px;box-shadow:0 4px 0 var(--edge);padding:8px 12px;display:grid}
+#cards .on{outline:4px solid var(--sky)}
+#cards b{font-size:42px;line-height:1.05;font-variant-numeric:tabular-nums}
+#cards span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}#cards small{font-size:14px}
+form{display:flex;gap:8px}
+input{flex:1;min-height:50px;border:2px solid var(--edge);border-radius:10px;background:#fffaf0;color:var(--dark);padding:0 12px;font-size:20px;font-weight:500;text-transform:uppercase}
+input::placeholder{text-transform:none;font-weight:400;font-size:16px;color:#6d5545}
+#res{margin:8px 0 0;overflow-wrap:anywhere}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{padding:6px 4px;text-align:center;border-bottom:1px solid #fff6e633}thead th{max-width:90px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+td small{display:block;font-size:13px;white-space:nowrap}
+</style>
+</head>
+<body>
+<main>
+<h1>Partida en vivo</h1>
+<p id="st" role="status">Conectando…</p>
+<form id="fc" hidden><input id="cod" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Código de la partida" placeholder="Código de 6 letras"><button>Mirar</button></form>
+<section id="cards" aria-label="Totales"></section>
+<h2>Consultar una palabra</h2>
+<form id="fp"><input id="pal" maxlength="20" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="search" aria-label="Palabra" placeholder="Escribí la palabra"><button>Validar</button></form>
+<p id="res" role="status"></p>
+<section id="tur" hidden><h2>Turnos</h2><div class="scroll"><table id="tab"></table></div></section>
+<p><a href="./">Abrir mi propio anotador</a></p>
+</main>
+<script src="palabras.js"></script>
+<script src="red.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i),MAX=3;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const cod=(new URLSearchParams(location.search).get('c')||'').toUpperCase().trim();
+let rev=0,seen=false,timer=0,busy=false;
+function draw(d){
+  const P=(Array.isArray(d.p)?d.p:[]).map(p=>({n:String(p.n),s:(p.s||[]).map(Number),x:p.x||[]})),cur=+d.cur;
+  const t=P.map(p=>p.s.reduce((a,b)=>a+b,0)),max=Math.max(...t),any=P.some(p=>p.s.length),r=Math.max(0,...P.map(p=>p.s.length));
+  $('cards').innerHTML=P.map((p,i)=>`<div class="${i===cur?'on':''}"><span>${esc(p.n)}</span><b>${t[i]}</b><small>${i===cur?'Le toca':any&&t[i]===max?'Va ganando':'&nbsp;'}</small><small>Cambios: ${p.x.filter(x=>x&&x.c).length} de ${MAX}</small></div>`).join('');
+  $('tur').hidden=!r;
+  $('tab').innerHTML=`<thead><tr><th>N.º</th>${P.map(p=>`<th>${esc(p.n)}</th>`).join('')}</tr></thead><tbody>${Array.from({length:r},(_,j)=>r-1-j).map(j=>`<tr><th>${j+1}</th>${P.map(p=>{const x=p.x[j];return `<td>${j<p.s.length?p.s[j]+(x&&x.c?'<small>cambio</small>':x&&x.w?`<small>${esc(x.w)}</small>`:''):''}</td>`}).join('')}</tr>`).join('')}</tbody>`;
+}
+async function look(){
+  clearTimeout(timer);if(busy||document.hidden)return;busy=true;let next=3000;
+  try{
+    const r=await rpc('ver_partida',{p_codigo:cod,p_rev:rev});
+    if(r.rev<0){$('st').textContent=seen?'Se dejó de compartir. Estos son los últimos puntos.':'No hay ninguna partida con ese código. Fijate si está bien escrito.';$('fc').hidden=seen;rev=0;next=15000}
+    else{rev=r.rev;if(r.datos)draw(r.datos);seen=true;$('fc').hidden=true;$('st').textContent='En vivo · código '+cod}
+  }catch(e){$('st').textContent='Sin conexión. Reintentando…';next=5000}
+  busy=false;timer=setTimeout(look,next);
+}
+document.addEventListener('visibilitychange',()=>{if(cod&&!document.hidden)look()});
+addEventListener('online',()=>{if(cod)look()});
+$('fc').onsubmit=e=>{e.preventDefault();const c=$('cod').value.trim().toUpperCase();if(/^[A-Z2-9]{6}$/.test(c))location.search='?c='+c;else $('st').textContent='El código tiene 6 letras o números.'};
+$('fp').onsubmit=async e=>{e.preventDefault();$('pal').blur();$('res').textContent='Buscando…';const r=await buscar($('pal').value);$('res').textContent=r.t;
+  if(r.w){const a=document.createElement('a');a.href='https://dle.rae.es/'+encodeURIComponent(r.w);a.target='_blank';a.rel='noopener';a.textContent='Ver en la RAE';$('res').append(' ',a)}};
+$('pal').oninput=()=>{$('res').textContent=''};
+navigator.serviceWorker?.register('sw.js').catch(()=>{});
+if(/^[A-Z2-9]{6}$/.test(cod)){$('cod').value=cod;look()}else{$('fc').hidden=false;$('st').textContent='Escribí el código que te pasaron.'}
+}
+</script>
+</body>
+</html>

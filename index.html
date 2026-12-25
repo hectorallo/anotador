@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Anotador de Scrabble</title>
-<meta name="claude:search" content="Anotador de puntos para partidas de Scrabble y otros juegos de palabras. Se cargan los puntos de cada turno con un teclado numérico grande, pasa solo al jugador siguiente y suma los totales. Se puede escribir la palabra para ver si vale según una lista del diccionario de la RAE, elegir o sortear el orden de juego, y anotar hasta 3 cambios de letras por jugador. Guarda un historial de partidas con fecha, ganador y turnos. Permite corregir, deshacer y cambiar nombres, de 2 a 6 jugadores. Fondo bordó con fichas color madera. Planilla de puntaje, tanteador, marcador.">
+<meta name="claude:search" content="Anotador de puntos para partidas de Scrabble y otros juegos de palabras. Se cargan los puntos de cada turno con un teclado numérico grande, pasa solo al jugador siguiente y suma los totales. Se puede escribir la palabra para ver si vale según una lista del diccionario de la RAE, elegir o sortear el orden de juego, y anotar hasta 3 cambios de letras por jugador. Permite compartir la partida en vivo con un código para que los demás la miren desde su celular. Guarda un historial de partidas con fecha, ganador y turnos. Permite corregir, deshacer y cambiar nombres, de 2 a 6 jugadores. Fondo bordó con fichas color madera. Planilla de puntaje, tanteador, marcador.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700&display=swap">
 <link rel="manifest" href="manifest.webmanifest">
@@ -27,7 +27,8 @@ button:disabled{opacity:.45}
 <main>
 <style>
 header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:14px}
-h1{font-size:22px;line-height:1.1;margin:0;flex:1 1 auto}
+h1{font-size:22px;line-height:1.1;margin:0;flex:1 1 100%}
+header button{flex:1 1 auto}
 #cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 #cards button{background:var(--tile);color:var(--dark);box-shadow:0 4px 0 var(--edge);padding:8px 12px;text-align:left;display:grid}
 #cards button[aria-pressed=true]{outline:4px solid var(--sky)}
@@ -35,7 +36,7 @@ h1{font-size:22px;line-height:1.1;margin:0;flex:1 1 auto}
 #cards span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}
 #cards small{font-size:14px}
 </style>
-<header><h1>Anotador de Scrabble</h1><button id="bplay">Jugadores</button><button id="bnew">Nueva</button><button id="bhis">Historial</button><button id="inst" hidden>Instalar</button></header>
+<header><h1>Anotador de Scrabble</h1><button id="bplay">Jugadores</button><button id="bnew">Nueva</button><button id="bhis">Historial</button><button id="bsh">Compartir</button><button id="inst" hidden>Instalar</button></header>
 <section id="cards" aria-label="Totales"></section>
 
 <style>
@@ -84,6 +85,10 @@ dialog input{flex:1;min-height:46px;border:2px solid var(--edge);border-radius:1
 #ord li{display:flex;align-items:center;gap:8px;padding:4px 0}
 #ord span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#ord small{display:block;font-size:14px}
 #ord button{width:48px;font-size:20px}
+dialog a.b{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:10px;background:var(--dark);color:#fff6e6;text-decoration:none}
+dialog p a{color:inherit;display:inline-block;padding:8px 0}
+#cod{font-size:40px;font-weight:700;letter-spacing:.08em;line-height:1.2}
+#url{overflow-wrap:anywhere;font-size:14px;user-select:all}
 #dhis{max-height:calc(100dvh - 32px);overflow-y:auto}
 #his details{border-top:1px solid var(--edge)}
 #his summary{padding:10px 0;cursor:pointer;overflow-wrap:anywhere}#his summary{list-style:none}#his summary::-webkit-details-marker{display:none}#his summary::after{content:'Ver turnos';display:block;text-decoration:underline;font-size:14px;padding-top:4px}#his [open] summary::after{content:'Ocultar turnos'}
@@ -103,6 +108,14 @@ dialog input{flex:1;min-height:46px;border:2px solid var(--edge);border-radius:1
 
 <dialog id="dhis" aria-labelledby="th"><h2 id="th">Historial</h2><div id="his"></div><div class="row end"><button id="hok">Cerrar</button></div></dialog>
 
+<dialog id="dsh" aria-labelledby="ts"><h2 id="ts">Compartir en vivo</h2>
+<div id="off"><p>Los demás miran la partida desde su celular y pueden consultar palabras. Solo este celular anota.</p><p>Los nombres y los puntos se guardan en internet y los ve quien tenga el código. Usá solo nombres de pila.</p><div class="row"><button id="son">Compartir partida</button></div></div>
+<div id="on" hidden><div id="cod"></div><div id="url"></div><p id="sst" role="status"></p><div class="row" style="flex-wrap:wrap"><a class="b" id="wa" target="_blank" rel="noopener">Mandar por WhatsApp</a><button id="cp">Copiar enlace</button><button id="sof">Dejar de compartir</button></div></div>
+<p id="serr" role="alert"></p>
+<p><a href="ver.html">Mirar la partida de otro</a></p><div class="row end"><button id="sx">Cerrar</button></div></dialog>
+
+<script src="palabras.js"></script>
+<script src="red.js"></script>
 <script>
 {
 const $=i=>document.getElementById(i),KEY='anotador-scrabble-1',HK='anotador-historial-1';
@@ -129,7 +142,7 @@ function draw(){
   const r=Math.max(...S.p.map(p=>p.s.length));
   $('hint').textContent=r?'Tocá un puntaje para corregirlo.':'Todavía no hay puntos anotados.';
   $('tab').innerHTML=r?`<thead><tr><th>N.º</th>${S.p.map((p,i)=>`<th>${esc(name(i))}</th>`).join('')}</tr></thead><tbody>${Array.from({length:r},(_,j)=>r-1-j).map(j=>`<tr><th>${j+1}</th>${S.p.map((p,i)=>`<td>${j<p.s.length?`<button data-i="${i}" data-j="${j}" class="${S.edit&&S.edit[0]===i&&S.edit[1]===j?'on':''}" aria-label="Corregir ${p.s[j]} de ${esc(name(i))}">${p.s[j]}${X(i)[j]?.c?'<small>cambio</small>':X(i)[j]?.w?`<small>${esc(X(i)[j].w)}</small>`:''}</button>`:''}</td>`).join('')}</tr>`).join('')}</tbody>`:'';
-  keep();save();
+  keep();save();pub();
 }
 // La partida en curso se va guardando en el historial, siempre con el mismo id.
 function keep(){
@@ -150,6 +163,46 @@ function hist(){
     const f=new Date(h.t).toLocaleString('es-AR',{day:'numeric',month:'numeric',year:'numeric',hour:'2-digit',minute:'2-digit',hour12:false});
     return `<details><summary><small>${esc(f)}${on?' · En curso':''}</small><b>${w.length>1?'Empate: ':on?'Va ganando ':'Ganó '}${esc(w.join(' y '))}</b><span>${z.map(a=>esc(a.n)+' '+a.t).join(' · ')}</span></summary><div class="scroll"><table><thead><tr><th>N.º</th>${q.map(a=>`<th>${esc(a.n)}</th>`).join('')}</tr></thead><tbody>${Array.from({length:r},(_,j)=>`<tr><th>${j+1}</th>${h.p.map(p=>{const x=p.x&&p.x[j];return `<td>${j<p.s.length?p.s[j]+(x&&x.c?'<small>cambio</small>':x&&x.w?`<small>${esc(x.w)}</small>`:''):''}</td>`}).join('')}</tr>`).join('')}<tr><th>Total</th>${q.map(a=>`<th>${a.t}</th>`).join('')}</tr></tbody></table></div>${on?'':`<div class="row end"><button data-del="${h.id}">Borrar partida</button></div>`}</details>`}).join(''):'<p>Todavía no hay partidas guardadas. Aparecen solas cuando anotás el primer turno.</p>';
 }
+// Compartir: C guarda el codigo y la clave que permite escribir en esa partida.
+const CK='anotador-compartir-1';let C=null,sent='',busy=false,timer=0,bad='';
+try{C=JSON.parse(localStorage.getItem(CK))}catch(e){}
+const saveC=()=>{try{C?localStorage.setItem(CK,JSON.stringify(C)):localStorage.removeItem(CK)}catch(e){}};
+const rnd=(n,a)=>Array.from(crypto.getRandomValues(new Uint8Array(n)),b=>a[b%a.length]).join('');
+const data=()=>({p:S.p.map((p,i)=>({n:name(i),s:p.s,x:p.x||[]})),cur:S.cur});
+const link=()=>new URL('ver.html?c='+C.c,location.href).href;
+function shUI(){
+  $('off').hidden=!!C;$('on').hidden=!C;$('bsh').textContent=C?(bad?'Sin conexión':'En vivo')+' · '+C.c:'Compartir';
+  if(!C)return;
+  $('cod').textContent=C.c;$('url').textContent=link();$('sst').textContent=bad||'En vivo: los puntos se actualizan solos.';
+  $('wa').href='https://wa.me/?text='+encodeURIComponent('Mirá la partida de Scrabble en vivo: '+link());
+}
+function pub(ms=300){if(C&&!timer)timer=setTimeout(push,ms)}
+async function push(){
+  timer=0;if(!C||busy)return;
+  const me=C,d=data(),j=JSON.stringify(d);if(j===sent)return;
+  busy=true;let ok=false;
+  try{const r=await rpc('guardar_partida',{p_codigo:me.c,p_clave:me.k,p_datos:d});ok=r==='ok';bad=ok?'':'No se pudo actualizar. Dejá de compartir y volvé a empezar.'}
+  catch(e){bad='Sin conexión. Seguí anotando: se actualiza cuando vuelva.'}
+  busy=false;if(C!==me)return;
+  if(ok)sent=j;shUI();
+  pub(ok?0:5000);
+}
+async function start(){
+  $('son').disabled=true;$('serr').textContent='Conectando…';let e='No pude conectarme. Fijate si hay internet y probá de nuevo.';
+  try{for(let i=0;i<4;i++){
+    const n={c:rnd(6,'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'),k:rnd(32,'ABCDEFGHJKLMNPQRSTUVWXYZ23456789')},d=data(),r=await rpc('guardar_partida',{p_codigo:n.c,p_clave:n.k,p_datos:d});
+    if(r==='ok'){C=n;sent=JSON.stringify(d);bad='';saveC();e='';pub();break}
+    if(r!=='ocupado'){e='No se pudo compartir en este momento.';break}
+  }}catch(x){}
+  $('serr').textContent=e;$('son').disabled=false;shUI();
+}
+async function stop(){
+  $('sof').disabled=true;const me=C;
+  try{await rpc('cortar_partida',{p_codigo:me.c,p_clave:me.k});C=null;sent='';saveC();$('serr').textContent=''}
+  catch(e){$('serr').textContent='Sin conexión: no pude cortar. Probá de nuevo cuando vuelva.'}
+  $('sof').disabled=false;shUI();
+}
+addEventListener('online',()=>{clearTimeout(timer);timer=0;pub(0)});
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 function key(k){
   let neg=S.txt.startsWith('-'),d=S.txt.replace('-','');
@@ -164,23 +217,14 @@ function swap(){
   if(S.edit)S.edit=null;else S.cur=(S.cur+1)%S.p.length;
   clr();draw();
 }
-const norm=w=>w.normalize('NFC').toLowerCase().replace(/ñ/g,'\u0001').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\u0001/g,'ñ').trim();
-const lists={};let turn=0;
+let turn=0;
 function say(t,w){
   turn++;$('res').textContent=t;
   if(w){const a=document.createElement('a');a.href='https://dle.rae.es/'+encodeURIComponent(w);a.target='_blank';a.rel='noopener';a.textContent='Ver en la RAE';$('res').append(' ',a)}
 }
 async function check(){
-  const raw=S.word.trim().toLowerCase(),w=norm(raw),W=raw.toUpperCase();
-  if(!/^[a-zñ]{2,15}$/.test(w))return say(w?'Escribí una sola palabra, de 2 a 15 letras.':'Escribí una palabra para validarla.');
-  say('Buscando…');const me=turn,f=w[0]==='ñ'?'enie':w[0];
-  try{
-    const t=lists[f]||(lists[f]=await fetch('palabras/'+f+'.txt').then(r=>{if(!r.ok)throw 0;return r.text()}));
-    if(me!==turn)return;
-    const at=t.indexOf('\n'+w+'\n');
-    const sg=at<0&&[/s$/.test(w)&&w.slice(0,-1),/es$/.test(w)&&w.slice(0,-2),/ces$/.test(w)&&w.slice(0,-3)+'z'].find(x=>x&&x.length>1&&t.includes('\n'+x+'\n'));
-    say(at<0?(sg?`${W} no aparece, pero ${sg.toUpperCase()} sí. Si es su plural, vale.`:`✗ ${W} no aparece en la lista.`):at<t.indexOf('\n#\n')?`✓ ${W} vale: está en la lista de la RAE.`:`✓ ${W} vale como plural o variante (lista complementaria).`,raw);
-  }catch(e){if(me===turn)say('No pude cargar la lista de palabras. Probá de nuevo o fijate acá:',raw)}
+  say('Buscando…');const me=turn,r=await buscar(S.word);
+  if(me===turn)say(r.t,r.w);
 }
 function ok(){
   const v=parseInt(S.txt,10)||0,w=S.word.trim().toUpperCase();mark();
@@ -212,6 +256,9 @@ $('bhis').onclick=()=>{hist();$('dhis').showModal();$('dhis').scrollTop=0};$('ho
 $('his').onclick=e=>{const b=e.target.closest('[data-del]');if(!b)return;
   if(!b.dataset.sure){b.dataset.sure=1;b.textContent='¿Seguro? Tocá de nuevo para borrarla';return}
   H=H.filter(h=>h.id!==+b.dataset.del);putH();hist()};
+$('bsh').onclick=()=>{$('serr').textContent='';shUI();$('dsh').showModal()};$('sx').onclick=()=>$('dsh').close();
+$('son').onclick=start;$('sof').onclick=stop;
+$('cp').onclick=()=>navigator.clipboard.writeText(link()).then(()=>{$('cp').textContent='Copiado'},()=>{$('serr').textContent='No pude copiar. Mantené apretado el enlace para copiarlo.'}).then(()=>setTimeout(()=>{$('cp').textContent='Copiar enlace'},2000));
 $('done').onclick=()=>$('dplay').close();
 let O=[];
 const order=()=>{$('ord').innerHTML=O.map((i,k)=>`<li><span><b>${k+1}. ${esc(name(i))}</b><small>${k?k===1?'Sigue':'Después':'Empieza'}</small></span><button data-k="${k}" data-d="-1" aria-label="Subir a ${esc(name(i))}"${k?'':' disabled'}>↑</button><button data-k="${k}" data-d="1" aria-label="Bajar a ${esc(name(i))}"${k<O.length-1?'':' disabled'}>↓</button></li>`).join('')};
@@ -233,7 +280,7 @@ navigator.storage?.persist?.().catch(()=>{});
 navigator.serviceWorker?.register('sw.js').catch(()=>{});
 const hot=window.claude?.hot;hot?.snapshot?.(()=>S);
 if(hot?.ready)hot.ready(d=>{load(d);draw()});
-draw();
+shUI();draw();
 }
 </script>
 </body>
