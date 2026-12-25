@@ -164,7 +164,7 @@ function hist(){
     return `<details><summary><small>${esc(f)}${on?' · En curso':''}</small><b>${w.length>1?'Empate: ':on?'Va ganando ':'Ganó '}${esc(w.join(' y '))}</b><span>${z.map(a=>esc(a.n)+' '+a.t).join(' · ')}</span></summary><div class="scroll"><table><thead><tr><th>N.º</th>${q.map(a=>`<th>${esc(a.n)}</th>`).join('')}</tr></thead><tbody>${Array.from({length:r},(_,j)=>`<tr><th>${j+1}</th>${h.p.map(p=>{const x=p.x&&p.x[j];return `<td>${j<p.s.length?p.s[j]+(x&&x.c?'<small>cambio</small>':x&&x.w?`<small>${esc(x.w)}</small>`:''):''}</td>`}).join('')}</tr>`).join('')}<tr><th>Total</th>${q.map(a=>`<th>${a.t}</th>`).join('')}</tr></tbody></table></div>${on?'':`<div class="row end"><button data-del="${h.id}">Borrar partida</button></div>`}</details>`}).join(''):'<p>Todavía no hay partidas guardadas. Aparecen solas cuando anotás el primer turno.</p>';
 }
 // Compartir: C guarda el codigo y la clave que permite escribir en esa partida.
-const CK='anotador-compartir-1';let C=null,sent='',busy=false,timer=0,bad='';
+const CK='anotador-compartir-1';let C=null,sent='',busy=false,ending=false,timer=0,bad='';
 try{C=JSON.parse(localStorage.getItem(CK))}catch(e){}
 const saveC=()=>{try{C?localStorage.setItem(CK,JSON.stringify(C)):localStorage.removeItem(CK)}catch(e){}};
 const rnd=(n,a)=>Array.from(crypto.getRandomValues(new Uint8Array(n)),b=>a[b%a.length]).join('');
@@ -178,12 +178,13 @@ function shUI(){
 }
 function pub(ms=300){if(C&&!timer)timer=setTimeout(push,ms)}
 async function push(){
-  timer=0;if(!C||busy)return;
+  timer=0;if(!C||busy||ending)return;
   const me=C,d=data(),j=JSON.stringify(d);if(j===sent)return;
-  busy=true;let ok=false;
-  try{const r=await rpc('guardar_partida',{p_codigo:me.c,p_clave:me.k,p_datos:d});ok=r==='ok';bad=ok?'':'No se pudo actualizar. Dejá de compartir y volvé a empezar.'}
+  busy=true;let ok=false,end=false;
+  try{const r=await rpc('guardar_partida',{p_codigo:me.c,p_clave:me.k,p_datos:d});ok=r==='ok';end=r==='cortada';bad=ok?'':'No se pudo actualizar. Dejá de compartir y volvé a empezar.'}
   catch(e){bad='Sin conexión. Seguí anotando: se actualiza cuando vuelva.'}
   busy=false;if(C!==me)return;
+  if(end){C=null;sent=bad='';saveC();return shUI()}
   if(ok)sent=j;shUI();
   pub(ok?0:5000);
 }
@@ -197,10 +198,11 @@ async function start(){
   $('serr').textContent=e;$('son').disabled=false;shUI();
 }
 async function stop(){
-  $('sof').disabled=true;const me=C;
-  try{await rpc('cortar_partida',{p_codigo:me.c,p_clave:me.k});C=null;sent='';saveC();$('serr').textContent=''}
+  $('sof').disabled=true;const me=C;ending=true;clearTimeout(timer);timer=0;
+  try{while(busy)await new Promise(r=>setTimeout(r,100));
+    if(C)await rpc('cortar_partida',{p_codigo:me.c,p_clave:me.k});C=null;sent=bad='';saveC();$('serr').textContent=''}
   catch(e){$('serr').textContent='Sin conexión: no pude cortar. Probá de nuevo cuando vuelva.'}
-  $('sof').disabled=false;shUI();
+  ending=false;$('sof').disabled=false;shUI();pub();
 }
 addEventListener('online',()=>{clearTimeout(timer);timer=0;pub(0)});
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
