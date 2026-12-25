@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="es-AR">
+<head>
+<meta charset="utf-8">
+<title>Anotador de Scrabble</title>
+<meta name="claude:search" content="Anotador de puntos para partidas de Scrabble y otros juegos de palabras. Se cargan los puntos de cada turno con un teclado numérico grande, pasa solo al jugador siguiente y suma los totales. Se puede escribir la palabra para ver si vale según una lista del diccionario de la RAE, elegir o sortear el orden de juego, y anotar hasta 3 cambios de letras por jugador. Permite corregir, deshacer y cambiar nombres, de 2 a 6 jugadores. Fondo bordó con fichas color madera. Planilla de puntaje, tanteador, marcador.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700&display=swap">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icono-192.png">
+<link rel="icon" href="icono-192.png">
+<meta name="theme-color" content="#7a1f2b">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#7a1f2b,#2a0d12);--ink:#fff6e6;--tile:light-dark(#f6dfb0,#d9bd85);--edge:light-dark(#c99f5a,#8f6c35);--dark:#2b1710;--deep:light-dark(#5e1520,#401720);--sky:#a9dcea}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 Rubik,system-ui,sans-serif}
+main{max-width:620px;margin:auto;padding:14px 16px 40px}
+button,input{font:inherit;color:inherit}
+button{border:0;border-radius:10px;min-height:44px;padding:0 14px;background:var(--deep);cursor:pointer;touch-action:manipulation}
+button:disabled{opacity:.45}
+:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<style>
+header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:14px}
+h1{font-size:22px;line-height:1.1;margin:0;flex:1 1 auto}
+#cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#cards button{background:var(--tile);color:var(--dark);box-shadow:0 4px 0 var(--edge);padding:8px 12px;text-align:left;display:grid}
+#cards button[aria-pressed=true]{outline:4px solid var(--sky)}
+#cards b{font-size:42px;line-height:1.05;font-variant-numeric:tabular-nums}
+#cards span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}
+#cards small{font-size:14px}
+</style>
+<header><h1>Anotador de Scrabble</h1><button id="bplay">Jugadores</button><button id="bnew">Nueva</button><button id="inst" hidden>Instalar</button></header>
+<section id="cards" aria-label="Totales"></section>
+
+<style>
+#pad{margin-top:18px}
+#word{display:flex;gap:8px}
+#pal{flex:1;min-height:50px;border:2px solid var(--edge);border-radius:10px;background:#fffaf0;color:var(--dark);padding:0 12px;font-size:20px;font-weight:500;text-transform:uppercase}
+#pal::placeholder{text-transform:none;font-weight:400;font-size:16px;color:#6d5545}
+#res{margin:0;padding-top:8px;overflow-wrap:anywhere}#res:empty{display:none}
+#res a{color:var(--sky);display:inline-block;padding:6px 0}
+#show{display:flex;align-items:baseline;justify-content:space-between;gap:12px;min-height:60px}
+#who{font-size:18px;overflow-wrap:anywhere}
+#val{font-size:48px;line-height:1.2;font-weight:700;font-variant-numeric:tabular-nums}
+#keys{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+#keys button{min-height:54px;font-size:24px;font-weight:500}
+#act{display:grid;grid-template-columns:1fr 2fr;gap:8px;margin-top:8px}
+#act button{min-height:56px}
+#swap{width:100%;min-height:50px;margin-top:8px}
+#ok{background:var(--sky);color:#10303a;font-size:20px;font-weight:700}
+</style>
+<section id="pad" aria-label="Cargar puntos">
+<div id="word"><input id="pal" maxlength="20" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="search" aria-label="Palabra, opcional" placeholder="Palabra (opcional)"><button id="val1">Validar</button></div>
+<p id="res" role="status"></p>
+<div id="show"><span id="who"></span><output id="val" aria-live="polite">0</output></div>
+<div id="keys"></div>
+<div id="act"><button id="undo">Deshacer</button><button id="ok">Anotar</button></div>
+<button id="swap">Cambiar letras</button>
+</section>
+
+<style>
+h2{font-size:20px;margin:28px 0 4px}
+#hint{margin:0 0 8px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{padding:0 4px;text-align:center;border-bottom:1px solid #fff6e633}
+thead th{padding:8px 4px;max-width:90px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+td button{background:none;width:100%;padding:0;min-width:44px}
+td small{display:block;font-size:13px;white-space:nowrap}
+td button{line-height:1.2;padding:6px 0}
+td button.on{background:var(--sky);color:#10303a}
+dialog{border:0;border-radius:16px;background:var(--tile);color:var(--dark);width:min(420px,calc(100vw - 32px));padding:20px}
+dialog::backdrop{background:#000a}
+dialog h2{margin:0 0 12px}
+dialog button{background:var(--dark);color:#fff6e6}
+dialog input{flex:1;min-height:46px;border:2px solid var(--edge);border-radius:10px;background:#fffaf0;color:var(--dark);padding:0 12px;font-size:16px}
+#ord{list-style:none;margin:0 0 12px;padding:0}
+#ord li{display:flex;align-items:center;gap:8px;padding:4px 0}
+#ord span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#ord small{display:block;font-size:14px}
+#ord button{width:48px;font-size:20px}
+.row{display:flex;gap:8px;margin-bottom:8px}.row.end{justify-content:flex-end;flex-wrap:wrap;margin:14px 0 0}
+</style>
+<h2>Turnos</h2>
+<p id="hint"></p>
+<div class="scroll"><table id="tab"></table></div>
+</main>
+
+<dialog id="dplay" aria-labelledby="tp"><h2 id="tp">Jugadores</h2><div id="names"></div><button id="add">Agregar jugador</button><div class="row end"><button id="done">Listo</button></div></dialog>
+<dialog id="dnew" aria-labelledby="tn"><h2 id="tn">Nueva partida</h2><p>Elegí quién empieza y quién sigue. Al empezar se borran los puntos.</p><ol id="ord"></ol><button id="luck">Sortear el orden</button><div class="row end"><button id="no">Cancelar</button><button id="yes">Empezar</button></div></dialog>
+
+<script>
+{
+const $=i=>document.getElementById(i),KEY='anotador-scrabble-1';
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+let S={p:[{n:'Jugador 1',s:[]},{n:'Jugador 2',s:[]}],cur:0,txt:'',word:'',edit:null,undo:[]};
+const MAX=3,X=i=>S.p[i].x||(S.p[i].x=[]),left=i=>MAX-X(i).filter(x=>x&&x.c).length;
+const load=d=>{if(d&&Array.isArray(d.p)&&d.p.length>1)S={...S,...d}};
+try{load(JSON.parse(localStorage.getItem(KEY)))}catch(e){}
+const sum=a=>a.reduce((x,y)=>x+y,0),name=i=>S.p[i].n.trim()||'Jugador '+(i+1);
+const mark=()=>{S.undo.push(JSON.stringify({p:S.p,cur:S.cur}));S.undo=S.undo.slice(-40)};
+$('keys').innerHTML=['1','2','3','4','5','6','7','8','9','±','0','⌫'].map(k=>`<button data-k="${k}"${k==='±'?' aria-label="Cambiar signo"':k==='⌫'?' aria-label="Borrar"':''}>${k}</button>`).join('');
+function draw(){
+  const t=S.p.map(p=>sum(p.s)),max=Math.max(...t),any=S.p.some(p=>p.s.length);
+  $('cards').innerHTML=S.p.map((p,i)=>`<button data-i="${i}" aria-pressed="${i===S.cur}"><span>${esc(name(i))}</span><b>${t[i]}</b><small>${i===S.cur?'Le toca':any&&t[i]===max?'Va ganando':'&nbsp;'}</small><small>Cambios: ${MAX-left(i)} de ${MAX}</small></button>`).join('');
+  $('who').textContent=S.edit?`Corregir a ${name(S.edit[0])}, turno ${S.edit[1]+1}`:`Puntos de ${name(S.cur)}`;
+  $('val').textContent=(S.txt||'0').replace('-','−');
+  if($('pal').value!==S.word)$('pal').value=S.word;
+  const ei=S.edit?S.edit[0]:S.cur,isc=S.edit&&X(ei)[S.edit[1]]?.c,q=left(ei);
+  $('swap').textContent=isc?'Quitar este cambio de letras':q>0?`${S.edit?'Marcar como cambio de letras':'Cambiar letras'} (${q===1?'queda 1':'quedan '+q})`:`${name(ei)} ya usó los ${MAX} cambios`;
+  $('swap').disabled=!isc&&q<1;
+  $('ok').textContent=S.edit?'Guardar':S.word||S.txt&&+S.txt?'Anotar':'Pasa (0)';
+  $('undo').textContent=S.edit?'Cancelar':'Deshacer';$('undo').disabled=!S.edit&&!S.undo.length;
+  const r=Math.max(...S.p.map(p=>p.s.length));
+  $('hint').textContent=r?'Tocá un puntaje para corregirlo.':'Todavía no hay puntos anotados.';
+  $('tab').innerHTML=r?`<thead><tr><th>N.º</th>${S.p.map((p,i)=>`<th>${esc(name(i))}</th>`).join('')}</tr></thead><tbody>${Array.from({length:r},(_,j)=>r-1-j).map(j=>`<tr><th>${j+1}</th>${S.p.map((p,i)=>`<td>${j<p.s.length?`<button data-i="${i}" data-j="${j}" class="${S.edit&&S.edit[0]===i&&S.edit[1]===j?'on':''}" aria-label="Corregir ${p.s[j]} de ${esc(name(i))}">${p.s[j]}${X(i)[j]?.c?'<small>cambio</small>':X(i)[j]?.w?`<small>${esc(X(i)[j].w)}</small>`:''}</button>`:''}</td>`).join('')}</tr>`).join('')}</tbody>`:'';
+  save();
+}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+function key(k){
+  let neg=S.txt.startsWith('-'),d=S.txt.replace('-','');
+  if(k==='±')neg=!neg;else if(k==='⌫'){if(d)d=d.slice(0,-1);else neg=false}else if(d.length<3)d=(d+k).replace(/^0+(?=\d)/,'');
+  S.txt=(neg?'-':'')+d;draw();
+}
+function clr(){S.txt='';S.word='';say('')}
+function swap(){
+  const i=S.edit?S.edit[0]:S.cur,j=S.edit?S.edit[1]:S.p[i].s.length,was=S.edit&&X(i)[j]?.c;
+  if(!was&&left(i)<1)return;
+  mark();X(i)[j]=was?{w:''}:{c:1};S.p[i].s[j]=0;
+  if(S.edit)S.edit=null;else S.cur=(S.cur+1)%S.p.length;
+  clr();draw();
+}
+const norm=w=>w.normalize('NFC').toLowerCase().replace(/ñ/g,'\u0001').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\u0001/g,'ñ').trim();
+const lists={};let turn=0;
+function say(t,w){
+  turn++;$('res').textContent=t;
+  if(w){const a=document.createElement('a');a.href='https://dle.rae.es/'+encodeURIComponent(w);a.target='_blank';a.rel='noopener';a.textContent='Ver en la RAE';$('res').append(' ',a)}
+}
+async function check(){
+  const raw=S.word.trim().toLowerCase(),w=norm(raw),W=raw.toUpperCase();
+  if(!/^[a-zñ]{2,15}$/.test(w))return say(w?'Escribí una sola palabra, de 2 a 15 letras.':'Escribí una palabra para validarla.');
+  say('Buscando…');const me=turn,f=w[0]==='ñ'?'enie':w[0];
+  try{
+    const t=lists[f]||(lists[f]=await fetch('palabras/'+f+'.txt').then(r=>{if(!r.ok)throw 0;return r.text()}));
+    if(me!==turn)return;
+    const at=t.indexOf('\n'+w+'\n');
+    const sg=at<0&&[/s$/.test(w)&&w.slice(0,-1),/es$/.test(w)&&w.slice(0,-2),/ces$/.test(w)&&w.slice(0,-3)+'z'].find(x=>x&&x.length>1&&t.includes('\n'+x+'\n'));
+    say(at<0?(sg?`${W} no aparece, pero ${sg.toUpperCase()} sí. Si es su plural, vale.`:`✗ ${W} no aparece en la lista.`):at<t.indexOf('\n#\n')?`✓ ${W} vale: está en la lista de la RAE.`:`✓ ${W} vale como plural o variante (lista complementaria).`,raw);
+  }catch(e){if(me===turn)say('No pude cargar la lista de palabras. Probá de nuevo o fijate acá:',raw)}
+}
+function ok(){
+  const v=parseInt(S.txt,10)||0,w=S.word.trim().toUpperCase();mark();
+  if(S.edit){const [i,j]=S.edit,c=X(i)[j]?.c&&!v&&!w;S.p[i].s[j]=v;X(i)[j]=c?{c:1}:{w};S.edit=null}
+  else{X(S.cur)[S.p[S.cur].s.length]={w};S.p[S.cur].s.push(v);S.cur=(S.cur+1)%S.p.length}
+  clr();draw();
+}
+function undo(){
+  if(S.edit)S.edit=null;else if(S.undo.length)Object.assign(S,JSON.parse(S.undo.pop()));
+  clr();draw();
+}
+function names(){
+  $('names').innerHTML=S.p.map((p,i)=>`<div class="row"><input id="n${i}" data-i="${i}" maxlength="18" autocomplete="off" aria-label="Nombre del jugador ${i+1}" value="${esc(p.n)}">${S.p.length>2?`<button data-x="${i}" aria-label="Quitar a ${esc(name(i))}">Quitar</button>`:''}</div>`).join('');
+  $('add').disabled=S.p.length>5;
+}
+$('keys').onclick=e=>{const b=e.target.closest('button');if(b)key(b.dataset.k)};
+$('ok').onclick=ok;$('swap').onclick=swap;$('val1').onclick=check;
+$('pal').oninput=e=>{S.word=e.target.value;say('');draw()};
+$('pal').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();e.target.blur();check()}};
+$('undo').onclick=undo;
+$('cards').onclick=e=>{const b=e.target.closest('button');if(b){S.cur=+b.dataset.i;S.edit=null;clr();draw()}};
+$('tab').onclick=e=>{const b=e.target.closest('button');if(b){S.edit=[+b.dataset.i,+b.dataset.j];say('');S.txt=String(S.p[S.edit[0]].s[S.edit[1]]);S.word=X(S.edit[0])[S.edit[1]]?.w||'';draw();$('pad').scrollIntoView({block:'center'})}};
+$('bplay').onclick=()=>{names();$('dplay').showModal()};
+$('names').oninput=e=>{S.p[+e.target.dataset.i].n=e.target.value;draw()};
+$('names').addEventListener('focusin',e=>{if(e.target.select)e.target.select()});
+$('names').onclick=e=>{const b=e.target.closest('[data-x]');if(b){mark();S.p.splice(+b.dataset.x,1);S.edit=null;clr();S.cur=Math.min(S.cur,S.p.length-1);names();draw()}};
+$('add').onclick=()=>{mark();S.p.push({n:'Jugador '+(S.p.length+1),s:[]});names();draw()};
+$('done').onclick=()=>$('dplay').close();
+let O=[];
+const order=()=>{$('ord').innerHTML=O.map((i,k)=>`<li><span><b>${k+1}. ${esc(name(i))}</b><small>${k?k===1?'Sigue':'Después':'Empieza'}</small></span><button data-k="${k}" data-d="-1" aria-label="Subir a ${esc(name(i))}"${k?'':' disabled'}>↑</button><button data-k="${k}" data-d="1" aria-label="Bajar a ${esc(name(i))}"${k<O.length-1?'':' disabled'}>↓</button></li>`).join('')};
+$('bnew').onclick=()=>{O=S.p.map((p,i)=>i);order();$('dnew').showModal()};
+$('ord').onclick=e=>{const b=e.target.closest('button');if(b){const k=+b.dataset.k,m=k+ +b.dataset.d;[O[k],O[m]]=[O[m],O[k]];order()}};
+$('luck').onclick=()=>{for(let i=O.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[O[i],O[j]]=[O[j],O[i]]}order()};
+$('no').onclick=()=>$('dnew').close();
+$('yes').onclick=()=>{mark();S.p=O.map(i=>S.p[i]);S.p.forEach(p=>{p.s=[];p.x=[]});S.cur=0;S.edit=null;clr();$('dnew').close();draw()};
+addEventListener('keydown',e=>{
+  if(document.querySelector('dialog[open]')||e.target.closest?.('input')||e.ctrlKey||e.metaKey)return;
+  if(/^\d$/.test(e.key))key(e.key);else if(e.key==='-')key('±');else if(e.key==='Backspace')key('⌫');
+  else if(e.key==='Enter'&&!e.target.closest('button')){e.preventDefault();ok()}
+});
+let ask;
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();ask=e;$('inst').hidden=false});
+addEventListener('appinstalled',()=>{$('inst').hidden=true});
+$('inst').onclick=async()=>{if(!ask)return;const a=ask;ask=null;$('inst').hidden=true;a.prompt()};
+navigator.serviceWorker?.register('sw.js').catch(()=>{});
+const hot=window.claude?.hot;hot?.snapshot?.(()=>S);
+if(hot?.ready)hot.ready(d=>{load(d);draw()});
+draw();
+}
+</script>
+</body>
+</html>
