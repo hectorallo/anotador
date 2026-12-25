@@ -1,6 +1,6 @@
 {
   "name": "Anotador de Scrabble", "short_name": "Anotador", "lang": "es-AR",
-  "id": "./", "start_url": "./", "scope": "./", "display": "standalone",
+  "id": "/anotador/", "start_url": "./", "scope": "./", "display": "standalone",
   "background_color": "#7a1f2b", "theme_color": "#7a1f2b",
   "icons": [
     {"src": "icono-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
